@@ -59,7 +59,7 @@ export function Hero({
   const hasPlayedIntroRef = useRef(false);
   const [activeWorkIdx, setActiveWorkIdx] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [fieldMode, setFieldMode] = useState<FieldMode>('attract');
+  const [fieldMode, setFieldMode] = useState<FieldMode>('liquid');
 
   // Calm, smooth 6.2s synchronized cadence across headline, spec line, and live stage
   useEffect(() => {
@@ -260,8 +260,8 @@ export function Hero({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden sm:inline text-[#928f88]">Wave Matrix:</span>
-            {(['attract', 'repel', 'orbit'] as FieldMode[]).map((m) => (
+            <span className="hidden sm:inline text-[#928f88]">Liquid Silk:</span>
+            {(['liquid', 'vortex', 'ripple'] as FieldMode[]).map((m) => (
               <button
                 key={m}
                 type="button"
@@ -277,7 +277,7 @@ export function Hero({
               </button>
             ))}
             <span className="hidden md:inline text-white/25 pl-1">/</span>
-            <span className="hidden md:inline text-[#ef4444]">Click Grid to Ripple</span>
+            <span className="hidden md:inline text-[#ef4444]">Move or Click to Stir Silk</span>
           </div>
         </div>
 

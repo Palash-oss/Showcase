@@ -1,96 +1,266 @@
 import { useEffect, useRef } from 'react';
 
-export type FieldMode = 'attract' | 'repel' | 'orbit';
+export type FieldMode = 'liquid' | 'vortex' | 'ripple';
 
-interface HeroBackgroundProps {
+interface InteractiveHeroFieldProps {
   mode: FieldMode;
   syncKey: number;
 }
 
-interface Ripple {
+const VERTEX_SHADER = `
+  attribute vec2 a_position;
+  varying vec2 v_uv;
+  void main() {
+    v_uv = a_position * 0.5 + 0.5;
+    gl_Position = vec4(a_position, 0.0, 1.0);
+  }
+`;
+
+const FRAGMENT_SHADER = `
+  precision mediump float;
+  varying vec2 v_uv;
+  uniform float u_time;
+  uniform vec2 u_resolution;
+  uniform vec2 u_mouse;
+  uniform sampler2D u_touch;
+
+  // Analytical silk fold field for smooth, high-contrast velvet ribbons
+  float silkField(vec2 p, float t) {
+    float v = 0.0;
+    vec2 q = p;
+    for (float i = 1.0; i <= 3.0; i += 1.0) {
+      q.x += sin(q.y * 1.45 + t * (0.55 + i * 0.14) + i * 1.3) * (0.42 / i);
+      q.y += cos(q.x * 1.35 - t * (0.45 + i * 0.12) + i * 2.1) * (0.42 / i);
+      v += sin(q.x * 1.6 + q.y * 1.2 + t * 0.4) / i;
+    }
+    return v * 0.5 + 0.5;
+  }
+
+  void main() {
+    float aspect = u_resolution.x / max(u_resolution.y, 1.0);
+    vec2 uv = v_uv;
+
+    // Sample offscreen 96x96 TouchTexture (rg = signed velocity centered at 0.5, b = wake energy)
+    vec4 touch = texture2D(u_touch, uv);
+    vec2 force = (touch.rg - 0.5) * 2.0;
+    float energy = touch.b;
+
+    // Liquid refraction displacement
+    vec2 distortedUv = uv - force * 0.18;
+    vec2 p = (distortedUv - 0.5) * vec2(aspect, 1.0) * 1.95;
+
+    // Soft direct cursor lens pull
+    vec2 m = (u_mouse - 0.5) * vec2(aspect, 1.0) * 1.95;
+    float mDist = length(p - m);
+    float mGlow = exp(-mDist * 1.45);
+    p -= normalize(p - m + 0.0001) * mGlow * 0.12;
+
+    float t = u_time * 0.42;
+    float s = silkField(p, t);
+    float sx = silkField(p + vec2(0.02, 0.0), t);
+    float sy = silkField(p + vec2(0.0, 0.02), t);
+
+    // Specular ridge sheen along flowing silk folds
+    vec3 normal = normalize(vec3((s - sx) * 8.0, (s - sy) * 8.0, 1.0));
+    vec3 lightDir = normalize(vec3(0.45 + (u_mouse.x - 0.5) * 0.6, 0.65 + (u_mouse.y - 0.5) * 0.6, 0.9));
+    float spec = pow(max(dot(normal, lightDir), 0.0), 10.0);
+    float ridge = smoothstep(0.42, 0.95, s);
+
+    // Curated Obsidian + Smoked Charcoal + Velvet Crimson Silk Palette
+    vec3 voidBlack = vec3(0.035, 0.035, 0.043);    // #09090b
+    vec3 satinCharcoal = vec3(0.082, 0.075, 0.088);
+    vec3 velvetCrimson = vec3(0.42, 0.045, 0.075);
+    vec3 pureCrimson = vec3(0.863, 0.149, 0.149);  // #dc2626
+    vec3 warmPaper = vec3(0.953, 0.941, 0.91);     // #f3f0e8
+
+    vec3 col = mix(voidBlack, satinCharcoal, smoothstep(0.15, 0.65, s));
+    col = mix(col, velvetCrimson, ridge * 0.68);
+    col += pureCrimson * spec * (0.28 + energy * 0.65 + mGlow * 0.35);
+    col += pureCrimson * energy * 0.24;
+    col += warmPaper * pow(spec, 3.0) * (0.04 + energy * 0.12);
+
+    // Keep text legibility crisp via soft peripheral vignette
+    float vig = smoothstep(1.55, 0.35, length((uv - 0.5) * vec2(aspect, 1.0)));
+    col *= mix(0.68, 1.0, vig);
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+interface TrailPoint {
   x: number;
   y: number;
-  r: number;
-  alpha: number;
+  vx: number;
+  vy: number;
+  age: number;
+  maxAge: number;
+  radius: number;
+  isRing?: boolean;
 }
 
 /**
- * Clean, legible 60fps 3D undulating spatial wave matrix reacting smoothly to cursor & clicks.
- * Replaces blotchy contour blobs with crisp architectural depth behind typography.
+ * 2025/2026 Liquid Silk + TouchTexture Refraction Hero Background (60fps, zero dots/blobs).
  */
-export function InteractiveHeroField({ mode, syncKey }: HeroBackgroundProps) {
+export function InteractiveHeroField({ mode, syncKey }: InteractiveHeroFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const modeRef = useRef<FieldMode>(mode);
   modeRef.current = mode;
 
-  const ripplesRef = useRef<Ripple[]>([]);
+  const trailsRef = useRef<TrailPoint[]>([]);
   const mountedRef = useRef(false);
 
+  // Inject gentle silk ripple when active Hero showcase transitions
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
       return;
     }
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    ripplesRef.current.push({
-      x: canvas.clientWidth * 0.7,
-      y: canvas.clientHeight * 0.5,
-      r: 20,
-      alpha: 0.7,
+    trailsRef.current.push({
+      x: 0.7,
+      y: 0.5,
+      vx: 0.018,
+      vy: -0.012,
+      age: 0,
+      maxAge: 52,
+      radius: 26,
+      isRing: true,
     });
   }, [syncKey]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const gl = canvas.getContext('webgl', { antialias: false, powerPreference: 'high-performance' });
+    if (!gl) return;
+
+    const compile = (type: number, source: string) => {
+      const s = gl.createShader(type);
+      if (!s) return null;
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        gl.deleteShader(s);
+        return null;
+      }
+      return s;
+    };
+
+    const vs = compile(gl.VERTEX_SHADER, VERTEX_SHADER);
+    const fs = compile(gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+    if (!vs || !fs) return;
+
+    const program = gl.createProgram();
+    if (!program) return;
+    gl.attachShader(program, vs);
+    gl.attachShader(program, fs);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    gl.useProgram(program);
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(
+      gl.ARRAY_BUFFER,
+      new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+      gl.STATIC_DRAW
+    );
+
+    const posLoc = gl.getAttribLocation(program, 'a_position');
+    gl.enableVertexAttribArray(posLoc);
+    gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+    // Offscreen 96x96 TouchTexture canvas
+    const texSize = 96;
+    const touchCanvas = document.createElement('canvas');
+    touchCanvas.width = texSize;
+    touchCanvas.height = texSize;
+    const tCtx = touchCanvas.getContext('2d');
+    if (!tCtx) return;
+
+    tCtx.fillStyle = 'rgb(128, 128, 0)';
+    tCtx.fillRect(0, 0, texSize, texSize);
+
+    const touchTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, touchTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    const timeLoc = gl.getUniformLocation(program, 'u_time');
+    const resLoc = gl.getUniformLocation(program, 'u_resolution');
+    const mouseLoc = gl.getUniformLocation(program, 'u_mouse');
+    const touchLoc = gl.getUniformLocation(program, 'u_touch');
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    let w = canvas.clientWidth;
-    let h = canvas.clientHeight;
+    const targetMouse = { x: 0.72, y: 0.5, lx: 0.72, ly: 0.5 };
+    const smoothMouse = { x: 0.72, y: 0.5 };
+    const trails = trailsRef.current;
 
     const resize = () => {
-      w = canvas.clientWidth;
-      h = canvas.clientHeight;
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const scale = Math.min(window.devicePixelRatio || 1, 1.25);
+      canvas.width = Math.max(320, Math.floor(canvas.clientWidth * scale));
+      canvas.height = Math.max(240, Math.floor(canvas.clientHeight * scale));
+      gl.viewport(0, 0, canvas.width, canvas.height);
     };
     resize();
 
-    const mouse = { x: w * 0.68, y: h * 0.5, active: false };
-    const smoothMouse = { x: w * 0.68, y: h * 0.5 };
-
     const onPointerMove = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
-      mouse.x = e.clientX - rect.left;
-      mouse.y = e.clientY - rect.top;
-      mouse.active = e.clientY >= rect.top && e.clientY <= rect.bottom;
+      if (e.clientY < rect.top || e.clientY > rect.bottom) return;
+
+      const nx = (e.clientX - rect.left) / Math.max(rect.width, 1);
+      const ny = 1 - (e.clientY - rect.top) / Math.max(rect.height, 1);
+      let vx = nx - targetMouse.lx;
+      let vy = ny - targetMouse.ly;
+
+      if (modeRef.current === 'vortex') {
+        const rotX = -vy * 1.4 + vx * 0.5;
+        const rotY = vx * 1.4 + vy * 0.5;
+        vx = rotX;
+        vy = rotY;
+      }
+
+      if (Math.hypot(vx, vy) > 0.0015) {
+        trails.push({
+          x: nx,
+          y: ny,
+          vx: Math.max(-0.08, Math.min(0.08, vx)),
+          vy: Math.max(-0.08, Math.min(0.08, vy)),
+          age: 0,
+          maxAge: modeRef.current === 'ripple' ? 60 : 46,
+          radius: modeRef.current === 'ripple' ? 18 : 14,
+          isRing: modeRef.current === 'ripple',
+        });
+      }
+
+      targetMouse.lx = nx;
+      targetMouse.ly = ny;
+      targetMouse.x = nx;
+      targetMouse.y = ny;
     };
 
     const onPointerDown = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       if (e.clientY < rect.top || e.clientY > rect.bottom) return;
-      ripplesRef.current.push({
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-        r: 10,
-        alpha: 0.9,
+      const nx = (e.clientX - rect.left) / Math.max(rect.width, 1);
+      const ny = 1 - (e.clientY - rect.top) / Math.max(rect.height, 1);
+      trails.push({
+        x: nx,
+        y: ny,
+        vx: 0.04,
+        vy: 0.04,
+        age: 0,
+        maxAge: 62,
+        radius: 30,
+        isRing: true,
       });
-    };
-
-    const onPointerLeave = () => {
-      mouse.active = false;
     };
 
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
-    document.addEventListener('mouseleave', onPointerLeave);
 
     let isVisible = true;
     const observer = new IntersectionObserver(
@@ -101,118 +271,69 @@ export function InteractiveHeroField({ mode, syncKey }: HeroBackgroundProps) {
     );
     observer.observe(canvas);
 
+    const start = performance.now();
     let rafId = 0;
-    let t = 0;
 
-    const draw = () => {
-      if (isVisible) {
-        t += prefersReduced ? 0 : 0.018;
-        smoothMouse.x += (mouse.x - smoothMouse.x) * 0.08;
-        smoothMouse.y += (mouse.y - smoothMouse.y) * 0.08;
+    const updateTouchTexture = () => {
+      tCtx.fillStyle = 'rgba(128, 128, 0, 0.08)';
+      tCtx.fillRect(0, 0, texSize, texSize);
 
-        ctx.clearRect(0, 0, w, h);
-
-        // Subtle crimson atmospheric cursor glow (clean & never harsh)
-        const grad = ctx.createRadialGradient(
-          smoothMouse.x,
-          smoothMouse.y,
-          0,
-          smoothMouse.x,
-          smoothMouse.y,
-          Math.max(w, h) * 0.36
-        );
-        grad.addColorStop(0, 'rgba(220, 38, 38, 0.14)');
-        grad.addColorStop(0.5, 'rgba(220, 38, 38, 0.04)');
-        grad.addColorStop(1, 'rgba(9, 9, 11, 0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-
-        // Clean flowing 3D dot-wave lattice
-        const gap = w < 640 ? 44 : 40;
-        const cols = Math.ceil(w / gap) + 1;
-        const rows = Math.ceil(h / gap) + 1;
-        const curMode = modeRef.current;
-
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            const gx = c * gap;
-            const gy = r * gap;
-
-            // Smooth dual-sine spatial wave
-            const waveZ =
-              Math.sin(c * 0.32 + t) * 7 +
-              Math.cos(r * 0.28 - t * 0.85) * 7;
-
-            let dx = 0;
-            let dy = waveZ;
-            let boost = 0;
-
-            if (mouse.active || curMode === 'orbit') {
-              const mx = gx - smoothMouse.x;
-              const my = gy - smoothMouse.y;
-              const dist = Math.hypot(mx, my);
-              if (dist < 220 && dist > 1) {
-                const influence = 1 - dist / 220;
-                boost = influence;
-                if (curMode === 'attract') {
-                  dx -= (mx / dist) * influence * 14;
-                  dy -= (my / dist) * influence * 14;
-                } else if (curMode === 'repel') {
-                  dx += (mx / dist) * influence * 18;
-                  dy += (my / dist) * influence * 18;
-                } else {
-                  dx += (-my / dist) * influence * 16;
-                  dy += (mx / dist) * influence * 16;
-                }
-              }
-            }
-
-            // Add click ripple displacement
-            for (const rip of ripplesRef.current) {
-              const rx = gx - rip.x;
-              const ry = gy - rip.y;
-              const rd = Math.hypot(rx, ry);
-              const band = Math.exp(-Math.abs(rd - rip.r) * 0.035) * rip.alpha;
-              if (band > 0.02 && rd > 1) {
-                dx += (rx / rd) * band * 16;
-                dy += (ry / rd) * band * 16;
-                boost = Math.max(boost, band);
-              }
-            }
-
-            const px = gx + dx;
-            const py = gy + dy;
-            const radius = 1.15 + boost * 1.45;
-            const alpha = 0.14 + ((waveZ + 14) / 28) * 0.14 + boost * 0.65;
-
-            ctx.fillStyle =
-              boost > 0.18
-                ? `rgba(239, 68, 68, ${Math.min(1, alpha)})`
-                : `rgba(243, 240, 232, ${Math.min(0.45, alpha)})`;
-            ctx.beginPath();
-            ctx.arc(px, py, radius, 0, Math.PI * 2);
-            ctx.fill();
-          }
+      for (let i = trails.length - 1; i >= 0; i--) {
+        const pt = trails[i];
+        pt.age += 1;
+        if (pt.age >= pt.maxAge) {
+          trails.splice(i, 1);
+          continue;
         }
 
-        // Subtle expanding click rings
-        for (let i = ripplesRef.current.length - 1; i >= 0; i--) {
-          const rip = ripplesRef.current[i];
-          rip.r += 5.5;
-          rip.alpha -= 0.02;
-          if (rip.alpha <= 0) {
-            ripplesRef.current.splice(i, 1);
-            continue;
-          }
-          ctx.strokeStyle = `rgba(239, 68, 68, ${rip.alpha * 0.55})`;
-          ctx.lineWidth = 1.25;
-          ctx.beginPath();
-          ctx.arc(rip.x, rip.y, rip.r, 0, Math.PI * 2);
-          ctx.stroke();
+        const life = 1 - pt.age / pt.maxAge;
+        const px = pt.x * texSize;
+        const py = (1 - pt.y) * texSize;
+        const rVal = Math.max(0, Math.min(255, Math.round(128 + pt.vx * 1600 * life)));
+        const gVal = Math.max(0, Math.min(255, Math.round(128 + pt.vy * 1600 * life)));
+        const bVal = Math.max(0, Math.min(255, Math.round(255 * life)));
+
+        if (pt.isRing) {
+          const rad = 3 + (pt.age / pt.maxAge) * pt.radius;
+          tCtx.strokeStyle = `rgba(${rVal}, ${gVal}, ${bVal}, ${life * 0.75})`;
+          tCtx.lineWidth = 2.6;
+          tCtx.beginPath();
+          tCtx.arc(px, py, rad, 0, Math.PI * 2);
+          tCtx.stroke();
+        } else {
+          const rad = pt.radius * (0.45 + 0.55 * life);
+          const grad = tCtx.createRadialGradient(px, py, 0, px, py, rad);
+          grad.addColorStop(0, `rgba(${rVal}, ${gVal}, ${bVal}, ${life * 0.75})`);
+          grad.addColorStop(1, 'rgba(128, 128, 0, 0)');
+          tCtx.fillStyle = grad;
+          tCtx.beginPath();
+          tCtx.arc(px, py, rad, 0, Math.PI * 2);
+          tCtx.fill();
         }
       }
 
-      if (!prefersReduced) rafId = requestAnimationFrame(draw);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, touchTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, touchCanvas);
+    };
+
+    const draw = (now: number) => {
+      if (isVisible) {
+        const elapsed = prefersReduced ? 1.2 : (now - start) * 0.001;
+        smoothMouse.x += (targetMouse.x - smoothMouse.x) * 0.07;
+        smoothMouse.y += (targetMouse.y - smoothMouse.y) * 0.07;
+
+        updateTouchTexture();
+
+        gl.uniform1f(timeLoc, elapsed);
+        gl.uniform2f(resLoc, canvas.width, canvas.height);
+        gl.uniform2f(mouseLoc, smoothMouse.x, smoothMouse.y);
+        gl.uniform1i(touchLoc, 0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+      if (!prefersReduced) {
+        rafId = requestAnimationFrame(draw);
+      }
     };
 
     rafId = requestAnimationFrame(draw);
@@ -223,7 +344,6 @@ export function InteractiveHeroField({ mode, syncKey }: HeroBackgroundProps) {
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('mouseleave', onPointerLeave);
     };
   }, []);
 
