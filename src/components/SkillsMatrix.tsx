@@ -45,6 +45,7 @@ const SKILL_TO_PROJECT: Record<string, Project['id'][]> = {
 
 export function SkillsMatrix({ onOpenProject }: SkillsMatrixProps) {
   const sectionRef = useRef<HTMLElement>(null);
+  const ledgerRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState<FilterId>('all');
   const [activeSkill, setActiveSkill] = useState<string>('Retrieval-Augmented Generation (RAG)');
 
@@ -79,6 +80,28 @@ export function SkillsMatrix({ onOpenProject }: SkillsMatrixProps) {
 
     return () => ctx.revert();
   }, []);
+
+  // Crisp staggered chip wave when switching category filters
+  useEffect(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || !ledgerRef.current) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '.skill-chip-item',
+        { y: 10, opacity: 0.4 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.36,
+          stagger: 0.015,
+          ease: 'power2.out',
+        }
+      );
+    }, ledgerRef);
+
+    return () => ctx.revert();
+  }, [filter]);
 
   return (
     <section
@@ -145,7 +168,7 @@ export function SkillsMatrix({ onOpenProject }: SkillsMatrixProps) {
           </div>
         </div>
 
-        <div className="divide-y divide-[#09090b]/15 border-b border-[#09090b]/15">
+        <div ref={ledgerRef} className="divide-y divide-[#09090b]/15 border-b border-[#09090b]/15">
           {visibleGroups.map((group) => (
             <div
               key={group.id}
@@ -170,7 +193,7 @@ export function SkillsMatrix({ onOpenProject }: SkillsMatrixProps) {
                       type="button"
                       onMouseEnter={() => setActiveSkill(item)}
                       onClick={() => setActiveSkill(item)}
-                      className={`border px-4 py-2 font-mono-tech text-xs transition-all ${
+                      className={`skill-chip-item border px-4 py-2 font-mono-tech text-xs transition-all ${
                         isActive
                           ? 'border-[#b91c1c] bg-[#b91c1c] text-[#f3f0e8] font-bold'
                           : 'border-[#09090b]/20 bg-transparent text-[#09090b] hover:border-[#09090b] hover:bg-[#09090b] hover:text-[#f3f0e8]'

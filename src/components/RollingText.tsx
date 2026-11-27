@@ -1,69 +1,94 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
+
+const CRYPTIC_GLYPHS = '0123456789ABCDEF#/%∆∇λ';
 
 interface RollingTextProps {
   words: string[];
-  intervalMs?: number;
+  activeIndex: number;
+  onCycle?: () => void;
   className?: string;
 }
 
 /**
- * GSAP vertical slot-machine rolling word ticker; click to advance manually anytime.
+ * Controlled GSAP vertical slot-machine roller combined with cryptographic glyph decode.
+ * Stays in exact lockstep with the active Hero work & background field state.
  */
 export function RollingText({
   words,
-  intervalMs = 2300,
+  activeIndex,
+  onCycle,
   className = '',
 }: RollingTextProps) {
-  const [index, setIndex] = useState(0);
   const wordRef = useRef<HTMLSpanElement>(null);
+  const prevIdxRef = useRef(activeIndex);
+  const frameRef = useRef<number>(0);
 
   useEffect(() => {
+    const el = wordRef.current;
+    if (!el) return;
+
+    const targetText = words[activeIndex % words.length];
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || words.length <= 1) return;
 
-    const timer = setInterval(() => {
-      if (!wordRef.current) return;
-      gsap.to(wordRef.current, {
-        yPercent: -110,
-        opacity: 0,
-        duration: 0.34,
-        ease: 'power2.in',
-        onComplete: () => {
-          setIndex((prev) => (prev + 1) % words.length);
-          if (!wordRef.current) return;
-          gsap.fromTo(
-            wordRef.current,
-            { yPercent: 110, opacity: 0 },
-            { yPercent: 0, opacity: 1, duration: 0.46, ease: 'expo.out' }
-          );
-        },
-      });
-    }, intervalMs);
+    if (prefersReduced) {
+      el.textContent = targetText;
+      prevIdxRef.current = activeIndex;
+      return;
+    }
 
-    return () => clearInterval(timer);
-  }, [words, intervalMs]);
+    if (prevIdxRef.current === activeIndex) {
+      el.textContent = targetText;
+      return;
+    }
+    prevIdxRef.current = activeIndex;
 
-  const handleCycle = () => {
-    if (!wordRef.current) return;
+    cancelAnimationFrame(frameRef.current);
+
+    // Vertical roll in + cryptographic glyph resolution
     gsap.fromTo(
-      wordRef.current,
-      { yPercent: 90, opacity: 0 },
-      { yPercent: 0, opacity: 1, duration: 0.35, ease: 'expo.out' }
+      el,
+      { yPercent: 105, opacity: 0 },
+      { yPercent: 0, opacity: 1, duration: 0.45, ease: 'expo.out' }
     );
-    setIndex((prev) => (prev + 1) % words.length);
-  };
+
+    let step = 0;
+    const len = targetText.length;
+
+    const decode = () => {
+      if (!wordRef.current) return;
+      wordRef.current.textContent = targetText
+        .split('')
+        .map((ch, idx) => {
+          if (ch === ' ') return ' ';
+          if (idx < step) return targetText[idx];
+          return CRYPTIC_GLYPHS[Math.floor(Math.random() * CRYPTIC_GLYPHS.length)];
+        })
+        .join('');
+
+      step += 0.65;
+      if (step <= len) {
+        frameRef.current = requestAnimationFrame(decode);
+      } else {
+        wordRef.current.textContent = targetText;
+      }
+    };
+
+    frameRef.current = requestAnimationFrame(decode);
+
+    return () => cancelAnimationFrame(frameRef.current);
+  }, [activeIndex, words]);
 
   return (
     <button
       type="button"
-      onClick={handleCycle}
-      data-cursor="ROLL"
-      aria-label="Cycle engineering capability"
+      onClick={onCycle}
+      data-cursor="SYNC"
+      aria-label="Cycle synchronized engineering work"
       className={`inline-flex overflow-hidden align-bottom text-left cursor-pointer ${className}`}
     >
       <span ref={wordRef} className="inline-block will-change-transform">
-        {words[index]}
+        {words[activeIndex % words.length]}
       </span>
     </button>
   );

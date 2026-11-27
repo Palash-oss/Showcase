@@ -4,6 +4,7 @@ export type FieldMode = 'attract' | 'repel' | 'orbit';
 
 interface InteractiveHeroFieldProps {
   mode: FieldMode;
+  syncKey: number;
 }
 
 interface Particle {
@@ -15,6 +16,7 @@ interface Particle {
   baseY: number;
   size: number;
   crimson: boolean;
+  glyph?: string;
 }
 
 interface Spark {
@@ -32,13 +34,34 @@ interface RingWave {
   alpha: number;
 }
 
+const CRYPTO_GLYPHS = ['0x4F', '∇v', 'AST', 'HMAC', 'λ', '0xA9', 'RAG', 'KG'];
+
 /**
- * 60fps interactive physics constellation + cursor tether + click spark bursts layered over the WebGL backdrop.
+ * 60fps interactive physics constellation + cryptographic field glyphs + synced sonar bursts.
  */
-export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
+export function InteractiveHeroField({ mode, syncKey }: InteractiveHeroFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const modeRef = useRef<FieldMode>(mode);
   modeRef.current = mode;
+
+  const ringsRef = useRef<RingWave[]>([]);
+  const mountedRef = useRef(false);
+
+  // Emit a synced background telemetry pulse whenever active state transitions
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    ringsRef.current.push({
+      x: canvas.clientWidth * 0.68,
+      y: canvas.clientHeight * 0.5,
+      radius: 18,
+      alpha: 0.65,
+    });
+  }, [syncKey]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -53,7 +76,7 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
     let h = canvas.clientHeight;
     const particles: Particle[] = [];
     const sparks: Spark[] = [];
-    const rings: RingWave[] = [];
+    const rings = ringsRef.current;
 
     const initParticles = () => {
       particles.length = 0;
@@ -70,6 +93,7 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
           vy: (Math.random() - 0.5) * 0.4,
           size: i % 4 === 0 ? 2.4 : 1.5,
           crimson: i % 3 === 0,
+          glyph: i < CRYPTO_GLYPHS.length ? CRYPTO_GLYPHS[i] : undefined,
         });
       }
     };
@@ -103,7 +127,7 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
       rings.push({ x: cx, y: cy, radius: 6, alpha: 0.9 });
       for (let i = 0; i < 14; i++) {
         const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.25;
-        const spd = 2.2 + Math.random() * 3.4;
+        const spd = 2.4 + Math.random() * 3.4;
         sparks.push({
           x: cx,
           y: cy,
@@ -112,14 +136,13 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
           life: 1,
         });
       }
-      // Kick nearby particles outward
       for (const p of particles) {
         const dx = p.x - cx;
         const dy = p.y - cy;
         const d = Math.hypot(dx, dy);
         if (d < 220 && d > 1) {
-          p.vx += (dx / d) * 4.5;
-          p.vy += (dy / d) * 4.5;
+          p.vx += (dx / d) * 4.6;
+          p.vy += (dy / d) * 4.6;
         }
       }
     };
@@ -153,7 +176,6 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
           const p = particles[i];
 
           if (!prefersReduced) {
-            // Soft spring back toward home drift
             p.baseX += p.vx * 0.08;
             p.baseY += p.vy * 0.08;
             if (p.baseX < 10 || p.baseX > w - 10) p.baseX = Math.random() * w;
@@ -166,18 +188,17 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
               const dx = mouse.x - p.x;
               const dy = mouse.y - p.y;
               const dist = Math.hypot(dx, dy);
-              if (dist < 220 && dist > 1) {
-                const force = (1 - dist / 220) * 0.55;
+              if (dist < 230 && dist > 1) {
+                const force = (1 - dist / 230) * 0.58;
                 if (curMode === 'attract') {
                   p.vx += (dx / dist) * force;
                   p.vy += (dy / dist) * force;
                 } else if (curMode === 'repel') {
-                  p.vx -= (dx / dist) * force * 1.4;
-                  p.vy -= (dy / dist) * force * 1.4;
+                  p.vx -= (dx / dist) * force * 1.45;
+                  p.vy -= (dy / dist) * force * 1.45;
                 } else {
-                  // Orbital tangential swirl
-                  p.vx += (-dy / dist) * force * 1.15 + (dx / dist) * force * 0.25;
-                  p.vy += (dx / dist) * force * 1.15 + (dy / dist) * force * 0.25;
+                  p.vx += (-dy / dist) * force * 1.2 + (dx / dist) * force * 0.25;
+                  p.vy += (dx / dist) * force * 1.2 + (dy / dist) * force * 0.25;
                 }
               }
             }
@@ -188,14 +209,13 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
             p.y += p.vy;
           }
 
-          // Constellation lines between close particles
           for (let j = i + 1; j < particles.length; j++) {
             const q = particles[j];
             const dist = Math.hypot(p.x - q.x, p.y - q.y);
             if (dist < 130) {
               ctx.strokeStyle =
                 p.crimson || q.crimson
-                  ? `rgba(220, 38, 38, ${(1 - dist / 130) * 0.25})`
+                  ? `rgba(220, 38, 38, ${(1 - dist / 130) * 0.26})`
                   : `rgba(243, 240, 232, ${(1 - dist / 130) * 0.12})`;
               ctx.lineWidth = 0.85;
               ctx.beginPath();
@@ -205,11 +225,10 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
             }
           }
 
-          // Cursor tether lines
           if (mouse.active) {
             const mDist = Math.hypot(mouse.x - p.x, mouse.y - p.y);
             if (mDist < 175) {
-              ctx.strokeStyle = `rgba(239, 68, 68, ${(1 - mDist / 175) * 0.42})`;
+              ctx.strokeStyle = `rgba(239, 68, 68, ${(1 - mDist / 175) * 0.45})`;
               ctx.lineWidth = 1;
               ctx.beginPath();
               ctx.moveTo(p.x, p.y);
@@ -222,9 +241,15 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
           ctx.fill();
+
+          if (p.glyph) {
+            const near = mouse.active && Math.hypot(mouse.x - p.x, mouse.y - p.y) < 160;
+            ctx.font = '500 9px "JetBrains Mono", monospace';
+            ctx.fillStyle = near ? 'rgba(239, 68, 68, 0.85)' : 'rgba(243, 240, 232, 0.25)';
+            ctx.fillText(p.glyph, p.x + 7, p.y + 3);
+          }
         }
 
-        // Click sparks
         for (let i = sparks.length - 1; i >= 0; i--) {
           const s = sparks[i];
           s.x += s.vx;
@@ -242,11 +267,10 @@ export function InteractiveHeroField({ mode }: InteractiveHeroFieldProps) {
           ctx.fill();
         }
 
-        // Click telemetry rings
         for (let i = rings.length - 1; i >= 0; i--) {
           const r = rings[i];
-          r.radius += 4.2;
-          r.alpha -= 0.024;
+          r.radius += 4.6;
+          r.alpha -= 0.022;
           if (r.alpha <= 0) {
             rings.splice(i, 1);
             continue;

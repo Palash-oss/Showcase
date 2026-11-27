@@ -31,6 +31,7 @@ const ARCHITECTURE_PILLARS = [
 
 export function AboutEducation({ onOpenProject }: AboutEducationProps) {
   const sectionRef = useRef<HTMLElement>(null);
+  const ringRef = useRef<SVGCircleElement>(null);
   const floatPreviewRef = useRef<HTMLDivElement>(null);
   const floatTitleRef = useRef<HTMLDivElement>(null);
   const floatSubRef = useRef<HTMLDivElement>(null);
@@ -38,6 +39,7 @@ export function AboutEducation({ onOpenProject }: AboutEducationProps) {
   const [showJson, setShowJson] = useState(false);
 
   const leadWords = PROFILE.editorialLead.split(' ');
+  const circumference = 2 * Math.PI * 38;
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger);
@@ -74,14 +76,32 @@ export function AboutEducation({ onOpenProject }: AboutEducationProps) {
         },
       });
 
+      const targetOffset = circumference * (1 - PROFILE.education.cgpa / PROFILE.education.cgpaScale);
+      if (ringRef.current) {
+        gsap.fromTo(
+          ringRef.current,
+          { strokeDashoffset: circumference },
+          {
+            strokeDashoffset: targetOffset,
+            duration: 1.25,
+            ease: 'expo.out',
+            scrollTrigger: {
+              trigger: '.edu-spec-block',
+              start: 'top 86%',
+              once: true,
+            },
+          }
+        );
+      }
+
       const countObj = { val: 7.0 };
       gsap.to(countObj, {
         val: PROFILE.education.cgpa,
-        duration: 0.9,
+        duration: 1.0,
         ease: 'power2.out',
         scrollTrigger: {
           trigger: '.edu-spec-block',
-          start: 'top 88%',
+          start: 'top 86%',
           once: true,
         },
         onUpdate: () => setCgpaDisplay(Number(countObj.val.toFixed(1))),
@@ -89,9 +109,8 @@ export function AboutEducation({ onOpenProject }: AboutEducationProps) {
     }, sectionRef);
 
     return () => ctx.revert();
-  }, []);
+  }, [circumference]);
 
-  // Cursor-following floating project preview across domain rows
   const handleRowMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = floatPreviewRef.current;
     if (!el) return;
@@ -124,7 +143,6 @@ export function AboutEducation({ onOpenProject }: AboutEducationProps) {
       ref={sectionRef}
       className="relative bg-[#ece8df] text-[#09090b] py-24 sm:py-32 px-5 sm:px-8 lg:px-12"
     >
-      {/* Floating Cursor Preview Card */}
       <div
         ref={floatPreviewRef}
         aria-hidden="true"
@@ -169,13 +187,41 @@ export function AboutEducation({ onOpenProject }: AboutEducationProps) {
               <p className="text-base text-[#09090b]/80">{PROFILE.education.degree}</p>
             </div>
 
-            <div className="flex items-baseline gap-4 border-t border-[#09090b]/15 pt-6">
-              <span className="font-display text-6xl sm:text-7xl font-extrabold tracking-tighter tabular-nums">
-                {cgpaDisplay.toFixed(1)}
-              </span>
-              <div className="font-mono-tech text-xs uppercase tracking-[0.16em] text-[#09090b]/65">
+            {/* Animated SVG Ring + Counter */}
+            <div className="flex items-center gap-6 border-t border-[#09090b]/15 pt-6">
+              <div className="relative h-24 w-24 shrink-0">
+                <svg className="h-full w-full -rotate-90" viewBox="0 0 92 92">
+                  <circle
+                    cx="46"
+                    cy="46"
+                    r="38"
+                    fill="none"
+                    stroke="rgba(9,9,11,0.12)"
+                    strokeWidth="6"
+                  />
+                  <circle
+                    ref={ringRef}
+                    cx="46"
+                    cy="46"
+                    r="38"
+                    fill="none"
+                    stroke="#b91c1c"
+                    strokeWidth="6"
+                    strokeLinecap="butt"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={
+                      circumference * (1 - PROFILE.education.cgpa / PROFILE.education.cgpaScale)
+                    }
+                  />
+                </svg>
+                <div className="absolute inset-0 flex items-center justify-center font-display text-2xl font-extrabold tabular-nums">
+                  {cgpaDisplay.toFixed(1)}
+                </div>
+              </div>
+
+              <div className="font-mono-tech text-xs uppercase tracking-[0.16em] text-[#09090b]/70">
                 <div>/ {PROFILE.education.cgpaScale}.0 CGPA</div>
-                <div className="text-[#b91c1c] font-bold mt-0.5">Computer Engineering</div>
+                <div className="text-[#b91c1c] font-bold mt-1">Computer Engineering</div>
               </div>
             </div>
 

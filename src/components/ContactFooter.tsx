@@ -1,4 +1,7 @@
+import { useEffect, useRef } from 'react';
 import { ArrowUp, ArrowUpRight, Check, Copy, FileText } from 'lucide-react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { PROFILE, PROJECTS, Project, SOCIAL_LINKS } from '../data/resume';
 import { Magnetic } from './Magnetic';
 import { ScrambleText } from './ScrambleText';
@@ -16,13 +19,51 @@ export function ContactFooter({
   onScrollTop,
   onOpenProject,
 }: ContactFooterProps) {
+  const footerRef = useRef<HTMLElement>(null);
+  const bannerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    gsap.registerPlugin(ScrollTrigger);
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || !bannerRef.current) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        bannerRef.current,
+        { xPercent: -4 },
+        {
+          xPercent: 4,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: footerRef.current,
+            start: 'top bottom',
+            end: 'bottom bottom',
+            scrub: 0.6,
+          },
+        }
+      );
+    }, footerRef);
+
+    return () => ctx.revert();
+  }, []);
+
   const networkLinks = SOCIAL_LINKS.filter((s) => s.external);
 
   return (
     <footer
       id="contact"
-      className="relative bg-[#09090b] text-[#f3f0e8] border-t border-white/15 pt-24 pb-24 px-5 sm:px-8 lg:px-12"
+      ref={footerRef}
+      className="relative bg-[#09090b] text-[#f3f0e8] border-t border-white/15 pt-20 pb-24 px-5 sm:px-8 lg:px-12 overflow-hidden"
     >
+      {/* Scrubbed Kinetic Background Banner */}
+      <div
+        ref={bannerRef}
+        aria-hidden="true"
+        className="pointer-events-none mb-12 whitespace-nowrap font-display text-[clamp(2.4rem,6vw,5.4rem)] font-extrabold uppercase tracking-tight text-white/[0.04] select-none will-change-transform"
+      >
+        VECTOR TOPOGRAPHY • CRYPTOGRAPHIC WEBHOOKS • AST INTELLIGENCE • VECTOR TOPOGRAPHY
+      </div>
+
       <div className="mx-auto max-w-[1440px] space-y-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end border-b border-white/15 pb-16">
           <div className="lg:col-span-9 space-y-5">
@@ -44,8 +85,23 @@ export function ContactFooter({
               <a
                 href={PROFILE.emailHref}
                 data-cursor="EMAIL"
-                className="group flex h-36 w-36 sm:h-44 sm:w-44 flex-col items-center justify-center rounded-full bg-[#dc2626] text-[#f3f0e8] hover:bg-[#f3f0e8] hover:text-[#09090b] transition-colors"
+                className="group relative flex h-40 w-40 sm:h-48 sm:w-48 flex-col items-center justify-center rounded-full bg-[#dc2626] text-[#f3f0e8] hover:bg-[#f3f0e8] hover:text-[#09090b] transition-colors"
               >
+                <svg
+                  viewBox="0 0 100 100"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full animate-spin-slow p-1.5 opacity-60"
+                >
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r="46"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="0.7"
+                    strokeDasharray="4 4"
+                  />
+                </svg>
                 <span className="font-display text-sm sm:text-base font-extrabold uppercase tracking-wider">
                   <ScrambleText text="Get In Touch" />
                 </span>

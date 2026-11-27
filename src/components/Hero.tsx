@@ -18,12 +18,31 @@ interface HeroProps {
   onOpenProject: (project: Project) => void;
 }
 
-const ROLLING_WORDS = [
-  'rag ecosystems',
-  'ast analyzers',
-  'webhook engines',
-  'agentic systems',
+interface SyncState {
+  rollingPhrase: string;
+  cipherTag: string;
+  fieldHint: string;
+}
+
+const SYNC_STATES: SyncState[] = [
+  {
+    rollingPhrase: 'vector topography',
+    cipherTag: '0x50K2 // PINECONE VECTOR MESH • GEMINI ↔ GROQ FAILOVER',
+    fieldHint: 'NEURAL FIELD ACTIVE',
+  },
+  {
+    rollingPhrase: 'cryptic webhooks',
+    cipherTag: '0x8E1C // HMAC-SHA256 VERIFIED • ZERO-REPLAY IDEMPOTENCY',
+    fieldHint: 'EVENT STREAM LOCKED',
+  },
+  {
+    rollingPhrase: 'ast dependencies',
+    cipherTag: '0xF2B0 // BLAST-RADIUS GRAPH • CIRCULAR PR GUARD',
+    fieldHint: 'STATIC GRAPH SYNCED',
+  },
 ];
+
+const CRYPT_CHARS = '0123456789ABCDEF#/%';
 
 export function Hero({
   reveal,
@@ -35,18 +54,71 @@ export function Hero({
   const sectionRef = useRef<HTMLElement>(null);
   const stageTiltRef = useRef<HTMLDivElement>(null);
   const stageContentRef = useRef<HTMLDivElement>(null);
+  const cipherRef = useRef<HTMLSpanElement>(null);
+  const rowProgressRef = useRef<HTMLDivElement>(null);
   const hasPlayedIntroRef = useRef(false);
   const [activeWorkIdx, setActiveWorkIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [fieldMode, setFieldMode] = useState<FieldMode>('attract');
 
+  // Master synchronized timer driving RollingText + Cipher Strip + Stage + Sonar Pulse together
   useEffect(() => {
     if (paused) return;
     const id = setInterval(() => {
       setActiveWorkIdx((prev) => (prev + 1) % PROJECTS.length);
-    }, 5200);
+    }, 4600);
     return () => clearInterval(id);
   }, [paused]);
+
+  // Animate synced progress bar on the selected project row
+  useEffect(() => {
+    const bar = rowProgressRef.current;
+    if (!bar) return;
+    gsap.killTweensOf(bar);
+    if (paused) {
+      gsap.set(bar, { scaleX: 1 });
+      return;
+    }
+    gsap.fromTo(
+      bar,
+      { scaleX: 0 },
+      { scaleX: 1, duration: 4.55, ease: 'none' }
+    );
+  }, [activeWorkIdx, paused]);
+
+  // Cryptographic decode on the telemetry strip synced with RollingText
+  useEffect(() => {
+    const el = cipherRef.current;
+    if (!el) return;
+    const target = SYNC_STATES[activeWorkIdx].cipherTag;
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || !hasPlayedIntroRef.current) {
+      el.textContent = target;
+      return;
+    }
+
+    let step = 0;
+    let raf = 0;
+    const tick = () => {
+      if (!cipherRef.current) return;
+      cipherRef.current.textContent = target
+        .split('')
+        .map((c, idx) => {
+          if (c === ' ' || c === '/' || c === '•') return c;
+          if (idx < step) return target[idx];
+          return CRYPT_CHARS[Math.floor(Math.random() * CRYPT_CHARS.length)];
+        })
+        .join('');
+      step += 1.4;
+      if (step <= target.length) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        cipherRef.current.textContent = target;
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [activeWorkIdx]);
 
   useLayoutEffect(() => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -159,6 +231,7 @@ export function Hero({
 
   const externalProfiles = SOCIAL_LINKS.filter((s) => s.external);
   const featured = PROJECTS[activeWorkIdx];
+  const syncState = SYNC_STATES[activeWorkIdx];
 
   return (
     <section
@@ -166,20 +239,17 @@ export function Hero({
       ref={sectionRef}
       className="relative min-h-[calc(100vh-76px)] flex flex-col justify-between pt-20 pb-6 sm:pt-24 sm:pb-8 overflow-hidden bg-[#09090b]"
     >
-      {/* Layer 1: WebGL Topographic Waves & Click Shockwave */}
       <WebGLHeroShader />
-      {/* Layer 2: Interactive Physics Particle Constellation & Click Sparks */}
-      <InteractiveHeroField mode={fieldMode} />
+      <InteractiveHeroField mode={fieldMode} syncKey={activeWorkIdx} />
 
       <div className="hero-parallax-wrap relative z-10 mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12 flex-1 flex flex-col justify-between gap-6 will-change-transform">
         {/* Top Metadata + Interactive Field Mode Controls */}
         <div className="hero-meta flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5 font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#928f88]">
           <div className="flex items-center gap-3">
             <span className="h-2 w-2 rounded-full bg-[#dc2626] animate-pulse" />
-            <span className="text-[#f3f0e8]">Palash Pathare — Selected Systems</span>
+            <span className="text-[#f3f0e8]">Palash Pathare — {syncState.fieldHint}</span>
           </div>
 
-          {/* Interactive Background Physics Mode Toggle */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="hidden sm:inline text-[#928f88]">Field Physics:</span>
             {(['attract', 'repel', 'orbit'] as FieldMode[]).map((m) => (
@@ -202,7 +272,7 @@ export function Hero({
           </div>
         </div>
 
-        {/* Center Front-Load Composition with GSAP Rolling Text */}
+        {/* Center Front-Load Composition with Synchronized Cryptographic Rolling Headline */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center my-auto py-1">
           <div className="lg:col-span-6 space-y-5 min-w-0">
             <div>
@@ -210,20 +280,25 @@ export function Hero({
                 <span className="hero-title-line block">Engineering</span>
                 <span className="hero-title-line block">
                   <RollingText
-                    words={ROLLING_WORDS}
+                    words={SYNC_STATES.map((s) => s.rollingPhrase)}
+                    activeIndex={activeWorkIdx}
+                    onCycle={() => {
+                      setPaused(true);
+                      setActiveWorkIdx((prev) => (prev + 1) % PROJECTS.length);
+                    }}
                     className="font-serif-italic font-normal lowercase text-[#ef4444] text-[1.18em] leading-[1.05] pr-2"
                   />
                 </span>
                 <span className="hero-title-line block">built to ship.</span>
               </h1>
-              <p className="hero-meta mt-2.5 text-sm sm:text-base text-[#b7b4ad] max-w-lg leading-relaxed">
-                Retrieving across <span className="text-[#f3f0e8]">50,000+ docs</span>, gating circular
-                imports, and automating repositories —{' '}
-                <span className="text-[#f3f0e8]">live in motion.</span>
-              </p>
+
+              {/* Synchronized Cryptographic Hash Line */}
+              <div className="hero-meta mt-3 flex items-center gap-2 border-l-2 border-[#dc2626] pl-3 font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#ef4444]">
+                <span ref={cipherRef}>{syncState.cipherTag}</span>
+              </div>
             </div>
 
-            {/* Interactive Best Works Selector */}
+            {/* Interactive Best Works Selector with Synchronized Progress Track */}
             <div
               onMouseEnter={() => setPaused(true)}
               onMouseLeave={() => setPaused(false)}
@@ -234,10 +309,18 @@ export function Hero({
                 return (
                   <div
                     key={project.id}
-                    className={`hero-work-row group flex items-center justify-between gap-4 py-3 px-2.5 transition-colors ${
+                    className={`hero-work-row relative group flex items-center justify-between gap-4 py-3 px-2.5 transition-colors ${
                       isSelected ? 'bg-white/[0.06]' : 'hover:bg-white/[0.025]'
                     }`}
                   >
+                    {isSelected && (
+                      <div
+                        ref={rowProgressRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-0 left-0 right-0 h-[1.5px] origin-left bg-[#dc2626]"
+                      />
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -245,7 +328,7 @@ export function Hero({
                         setActiveWorkIdx(idx);
                       }}
                       onMouseEnter={() => setActiveWorkIdx(idx)}
-                      data-cursor="SELECT"
+                      data-cursor="SYNC"
                       className="flex items-center gap-3.5 text-left flex-1 min-w-0"
                     >
                       <span
@@ -323,7 +406,7 @@ export function Hero({
               <div className="relative z-10 flex items-center justify-between gap-2 pb-3 mb-3 border-b border-white/10">
                 <div className="flex items-center gap-2 font-mono-tech text-[10px] uppercase tracking-[0.2em]">
                   <span className="h-2 w-2 rounded-full bg-[#dc2626] animate-pulse" />
-                  <span className="text-[#ef4444]">Interactive Live Canvas</span>
+                  <span className="text-[#ef4444]">Synchronized Live Stage</span>
                 </div>
 
                 <div className="flex items-center gap-2">

@@ -34,10 +34,25 @@ export function ProjectsSection({ onOpenProject }: ProjectsSectionProps) {
               trigger: card,
               start: 'top 92%',
               end: 'top 42%',
-              scrub: 0.5,
+              scrub: 0.45,
             },
           }
         );
+
+        const stackChips = card.querySelectorAll('.stack-chip');
+        gsap.from(stackChips, {
+          y: 12,
+          duration: 0.45,
+          stagger: 0.04,
+          ease: 'power3.out',
+          immediateRender: false,
+          clearProps: 'transform',
+          scrollTrigger: {
+            trigger: card,
+            start: 'top 78%',
+            once: true,
+          },
+        });
       });
     }, sectionRef);
 
@@ -75,7 +90,7 @@ export function ProjectsSection({ onOpenProject }: ProjectsSectionProps) {
                 data-cursor="JUMP"
                 className="text-[#928f88] hover:text-[#ef4444] transition-colors"
               >
-                {p.title}
+                <ScrambleText text={p.title} />
               </button>
             ))}
           </div>
@@ -119,11 +134,13 @@ export function ProjectsSection({ onOpenProject }: ProjectsSectionProps) {
                   ))}
                 </ul>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#928f88]">
-                  {project.stack.map((tech, tIdx) => (
-                    <span key={tech} className="inline-flex items-center gap-4">
-                      <span className="text-[#f3f0e8]">{tech}</span>
-                      {tIdx < project.stack.length - 1 && <span className="text-white/20">•</span>}
+                <div className="flex flex-wrap items-center gap-2 font-mono-tech text-[11px] uppercase tracking-[0.12em]">
+                  {project.stack.map((tech) => (
+                    <span
+                      key={tech}
+                      className="stack-chip border border-white/15 bg-white/[0.03] px-2.5 py-1 text-[#f3f0e8] hover:border-[#dc2626] transition-colors"
+                    >
+                      {tech}
                     </span>
                   ))}
                 </div>
@@ -156,21 +173,29 @@ export function ProjectsSection({ onOpenProject }: ProjectsSectionProps) {
                 </div>
               </div>
 
-              <div className="lg:col-span-6 space-y-4">
-                <div className="grid grid-cols-3 gap-px bg-white/10 border border-white/10">
-                  {project.metrics.map((metric) => (
-                    <div key={metric.label} className="bg-[#09090b] p-3.5">
-                      <div className="font-mono-tech text-[10px] uppercase tracking-wider text-[#928f88]">
-                        {metric.label}
-                      </div>
-                      <div className="mt-1 font-display text-xs sm:text-sm font-bold text-[#f3f0e8]">
-                        {metric.value}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+              <div className="lg:col-span-6 relative p-1">
+                {/* Animated Architectural Corner Brackets */}
+                <span aria-hidden="true" className="pointer-events-none absolute top-0 left-0 h-3 w-3 border-t-2 border-l-2 border-[#dc2626]" />
+                <span aria-hidden="true" className="pointer-events-none absolute top-0 right-0 h-3 w-3 border-t-2 border-r-2 border-[#dc2626]" />
+                <span aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2 border-[#dc2626]" />
+                <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2 border-[#dc2626]" />
 
-                <ProjectVisualizer projectId={project.id} />
+                <div className="space-y-4">
+                  <div className="grid grid-cols-3 gap-px bg-white/10 border border-white/10">
+                    {project.metrics.map((metric) => (
+                      <div key={metric.label} className="bg-[#09090b] p-3.5">
+                        <div className="font-mono-tech text-[10px] uppercase tracking-wider text-[#928f88]">
+                          {metric.label}
+                        </div>
+                        <div className="mt-1 font-display text-xs sm:text-sm font-bold text-[#f3f0e8]">
+                          {metric.value}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <ProjectVisualizer projectId={project.id} />
+                </div>
               </div>
             </div>
           </article>
