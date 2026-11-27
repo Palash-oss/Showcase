@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@import "locomotive-scroll/locomotive-scroll.css";
+
+@layer base {
+  :root {
+    --bg-ink: #09090b;
+    --bg-stone: #ece8df;
+    --ink-paper: #f3f0e8;
+    --ink-muted: #928f88;
+    --ink-dark: #09090b;
+    --red-crimson: #dc2626;
+    --red-bright: #ef4444;
+    --red-print: #b91c1c;
+  }
+
+  html {
+    background-color: var(--bg-ink);
+    color: var(--ink-paper);
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    scroll-behavior: auto;
+  }
+
+  body {
+    background-color: var(--bg-ink);
+    color: var(--ink-paper);
+    overflow-x: hidden;
+  }
+
+  @media (pointer: fine) {
+    body.has-custom-cursor,
+    body.has-custom-cursor a,
+    body.has-custom-cursor button {
+      cursor: none;
+    }
+  }
+
+  ::selection {
+    background: #dc2626;
+    color: #f3f0e8;
+  }
+
+  ::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #09090b;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(243, 240, 232, 0.24);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #dc2626;
+  }
+}
+
+.font-display {
+  font-family: 'Syne', sans-serif;
+}
+
+.font-serif-italic {
+  font-family: 'Instrument Serif', serif;
+  font-style: italic;
+}
+
+.font-mono-tech {
+  font-family: 'JetBrains Mono', monospace;
+}
+
+@keyframes flowDash {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-flow-line {
+  stroke-dasharray: 6 6;
+  animation: flowDash 1.2s linear infinite;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spinSlow 20s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flow-line,
+  .animate-spin-slow {
+    animation: none !important;
+  }
+}
