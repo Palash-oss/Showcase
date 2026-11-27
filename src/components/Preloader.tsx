@@ -7,25 +7,23 @@ interface PreloaderProps {
 }
 
 const LOADER_PHASES = [
-  'MAPPING CRIMSON TOPOGRAPHY',
-  'CALIBRATING VECTOR FIELD',
-  'DECODING SYSTEM CIPHERS',
-  'SYNCHRONIZING LIVE STAGES',
+  'LOADING FULL-STACK & AI SYSTEMS',
+  'PREPARING LIVE ARCHITECTURE DEMOS',
+  'READYING INTERACTIVE WORKSPACE',
 ];
 
-const HEX_GLYPHS = '0123456789ABCDEF#/%';
+const DIGITS = '0123456789';
 
 export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const waveTopRef = useRef<SVGPathElement>(null);
-  const waveBotRef = useRef<SVGPathElement>(null);
+  const titleRef = useRef<HTMLDivElement>(null);
+  const waveRef = useRef<SVGPathElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const topCurtainRef = useRef<HTMLDivElement>(null);
   const bottomCurtainRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef<HTMLDivElement>(null);
   const [pct, setPct] = useState(0);
   const [phaseIdx, setPhaseIdx] = useState(0);
-  const [cipherTag, setCipherTag] = useState('0x4A9F // INIT');
   const [done, setDone] = useState(false);
 
   useEffect(() => {
@@ -39,17 +37,18 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
 
     const phaseTimer = setInterval(() => {
       setPhaseIdx((p) => (p + 1 < LOADER_PHASES.length ? p + 1 : p));
-      const randHex = Array.from({ length: 4 }, () => HEX_GLYPHS[Math.floor(Math.random() * 16)]).join('');
-      setCipherTag(`0x${randHex} // FIELD SYNC`);
-    }, 280);
+    }, 420);
 
-    const counter = { v: 0 };
+    const targetName = 'PALASH PATHARE';
+    const progressObj = { v: 0 };
+    let lastMorph = 0;
+
     const ctx = gsap.context(() => {
-      [waveTopRef.current, waveBotRef.current].forEach((path) => {
-        if (!path) return;
+      const path = waveRef.current;
+      if (path) {
         const len = path.getTotalLength();
         gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
-      });
+      }
 
       const tl = gsap.timeline({
         onComplete: () => {
@@ -58,35 +57,55 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
         },
       });
 
-      tl.to([waveTopRef.current, waveBotRef.current], {
-        strokeDashoffset: 0,
-        duration: 0.95,
-        stagger: 0.1,
-        ease: 'power2.inOut',
-      })
+      if (path) {
+        tl.to(path, {
+          strokeDashoffset: 0,
+          duration: 1.25,
+          ease: 'power2.inOut',
+        });
+      }
+
+      tl.to(
+        barRef.current,
+        {
+          scaleX: 1,
+          duration: 1.25,
+          ease: 'power2.inOut',
+        },
+        0
+      )
         .to(
-          barRef.current,
+          progressObj,
           {
-            scaleX: 1,
-            duration: 0.95,
+            v: 1,
+            duration: 1.25,
             ease: 'power2.inOut',
-          },
-          0
-        )
-        .to(
-          counter,
-          {
-            v: 100,
-            duration: 0.95,
-            ease: 'power2.inOut',
-            onUpdate: () => setPct(Math.round(counter.v)),
+            onUpdate: () => {
+              const p = progressObj.v;
+              setPct(Math.round(p * 100));
+
+              // Smooth 45ms number-to-alphabet decode across the title
+              const now = performance.now();
+              if (titleRef.current && (now - lastMorph > 45 || p >= 0.99)) {
+                lastMorph = now;
+                const locked = Math.floor(p * targetName.length);
+                titleRef.current.textContent = targetName
+                  .split('')
+                  .map((ch, idx) => {
+                    if (ch === ' ') return ' ';
+                    if (idx < locked) return ch;
+                    return DIGITS[Math.floor(Math.random() * DIGITS.length)];
+                  })
+                  .join('');
+              }
+            },
           },
           0
         )
         .to(centerRef.current, {
           opacity: 0,
-          scale: 0.96,
-          duration: 0.2,
+          y: -12,
+          duration: 0.25,
           ease: 'power2.in',
         })
         .call(onRevealStart)
@@ -94,7 +113,7 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
           topCurtainRef.current,
           {
             yPercent: -100,
-            duration: 0.6,
+            duration: 0.65,
             ease: 'expo.inOut',
           },
           '<'
@@ -103,7 +122,7 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
           bottomCurtainRef.current,
           {
             yPercent: 100,
-            duration: 0.6,
+            duration: 0.65,
             ease: 'expo.inOut',
           },
           '<'
@@ -137,27 +156,24 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
         ref={centerRef}
         className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-6 px-6"
       >
-        {/* Topographic Contour Wave SVG matching the Hero WebGL Backdrop */}
-        <svg viewBox="0 0 360 80" className="w-72 sm:w-96 h-auto" fill="none">
+        <svg viewBox="0 0 360 44" className="w-72 sm:w-96 h-auto" fill="none">
           <path
-            ref={waveTopRef}
-            d="M4 44 C 52 10, 108 72, 162 36 C 216 0, 268 70, 356 26"
+            ref={waveRef}
+            d="M4 22 Q 48 4, 92 22 T 180 22 T 268 22 T 356 22"
             stroke="#dc2626"
-            strokeWidth="2.2"
-          />
-          <path
-            ref={waveBotRef}
-            d="M4 58 C 68 28, 122 76, 184 48 C 246 20, 292 68, 356 44"
-            stroke="#f3f0e8"
-            strokeOpacity="0.45"
-            strokeWidth="1.2"
+            strokeWidth="2"
           />
         </svg>
 
         <div className="w-72 sm:w-96 space-y-3">
-          <div className="flex items-center justify-between font-mono-tech text-[10px] uppercase tracking-[0.22em]">
-            <span className="text-[#ef4444]">{cipherTag}</span>
-            <span className="text-[#f3f0e8] font-bold tabular-nums">
+          <div className="flex items-baseline justify-between">
+            <div
+              ref={titleRef}
+              className="font-mono-tech text-sm sm:text-base font-bold tracking-[0.22em] text-[#f3f0e8]"
+            >
+              000000 0000000
+            </div>
+            <span className="font-mono-tech text-xs text-[#ef4444] font-bold tabular-nums">
               {String(pct).padStart(2, '0')}%
             </span>
           </div>
@@ -166,7 +182,7 @@ export function Preloader({ onRevealStart, onComplete }: PreloaderProps) {
             <div ref={barRef} className="h-full w-full origin-left scale-x-0 bg-[#dc2626]" />
           </div>
 
-          <div className="text-center font-mono-tech text-[11px] tracking-[0.2em] uppercase text-[#b7b4ad]">
+          <div className="font-mono-tech text-[10px] tracking-[0.2em] uppercase text-[#928f88]">
             {LOADER_PHASES[phaseIdx]}
           </div>
         </div>

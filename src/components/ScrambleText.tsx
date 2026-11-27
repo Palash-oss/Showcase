@@ -1,6 +1,8 @@
 import { useRef } from 'react';
+import gsap from 'gsap';
 
-const CIPHER_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/#*';
+const DIGITS = '0123456789';
+const ALPHANUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 interface ScrambleTextProps {
   text: string;
@@ -8,40 +10,46 @@ interface ScrambleTextProps {
 }
 
 /**
- * Crisp 220ms technical cipher decode effect on hover.
+ * Smooth GSAP Number-to-Alphabet decode on hover (calm 45ms step cadence, no erratic symbols).
  */
 export function ScrambleText({ text, className = '' }: ScrambleTextProps) {
   const spanRef = useRef<HTMLSpanElement>(null);
-  const frameRef = useRef<number>(0);
+  const tweenRef = useRef<gsap.core.Tween | null>(null);
 
   const handleEnter = () => {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || !spanRef.current) return;
+    const el = spanRef.current;
+    if (prefersReduced || !el) return;
 
-    cancelAnimationFrame(frameRef.current);
-    let iteration = 0;
-    const total = text.length;
+    tweenRef.current?.kill();
+    const state = { p: 0 };
+    let lastTick = 0;
 
-    const tick = () => {
-      if (!spanRef.current) return;
-      spanRef.current.textContent = text
-        .split('')
-        .map((char, idx) => {
-          if (char === ' ') return ' ';
-          if (idx < iteration) return text[idx];
-          return CIPHER_CHARS[Math.floor(Math.random() * CIPHER_CHARS.length)];
-        })
-        .join('');
+    tweenRef.current = gsap.to(state, {
+      p: 1,
+      duration: 0.72,
+      ease: 'power2.inOut',
+      onUpdate: () => {
+        const now = performance.now();
+        if (now - lastTick < 45 && state.p < 0.99) return;
+        lastTick = now;
 
-      iteration += 0.55;
-      if (iteration <= total) {
-        frameRef.current = requestAnimationFrame(tick);
-      } else {
-        spanRef.current.textContent = text;
-      }
-    };
-
-    frameRef.current = requestAnimationFrame(tick);
+        const locked = Math.floor(state.p * text.length);
+        el.textContent = text
+          .split('')
+          .map((ch, idx) => {
+            if (ch === ' ') return ' ';
+            if (idx < locked) return text[idx];
+            if (state.p < 0.4) return DIGITS[Math.floor(Math.random() * DIGITS.length)];
+            const char = ALPHANUM[Math.floor(Math.random() * ALPHANUM.length)];
+            return ch === ch.toLowerCase() ? char.toLowerCase() : char;
+          })
+          .join('');
+      },
+      onComplete: () => {
+        el.textContent = text;
+      },
+    });
   };
 
   return (

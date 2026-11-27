@@ -1,7 +1,4 @@
-import { useEffect, useRef } from 'react';
 import { ArrowUp, ArrowUpRight, Check, Copy, FileText } from 'lucide-react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { PROFILE, PROJECTS, Project, SOCIAL_LINKS } from '../data/resume';
 import { Magnetic } from './Magnetic';
 import { ScrambleText } from './ScrambleText';
@@ -19,51 +16,13 @@ export function ContactFooter({
   onScrollTop,
   onOpenProject,
 }: ContactFooterProps) {
-  const footerRef = useRef<HTMLElement>(null);
-  const bannerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    gsap.registerPlugin(ScrollTrigger);
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || !bannerRef.current) return;
-
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        bannerRef.current,
-        { xPercent: -4 },
-        {
-          xPercent: 4,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: footerRef.current,
-            start: 'top bottom',
-            end: 'bottom bottom',
-            scrub: 0.6,
-          },
-        }
-      );
-    }, footerRef);
-
-    return () => ctx.revert();
-  }, []);
-
   const networkLinks = SOCIAL_LINKS.filter((s) => s.external);
 
   return (
     <footer
       id="contact"
-      ref={footerRef}
-      className="relative bg-[#09090b] text-[#f3f0e8] border-t border-white/15 pt-20 pb-24 px-5 sm:px-8 lg:px-12 overflow-hidden"
+      className="relative bg-[#09090b] text-[#f3f0e8] border-t border-white/15 pt-24 pb-24 px-5 sm:px-8 lg:px-12 overflow-hidden"
     >
-      {/* Scrubbed Kinetic Background Banner */}
-      <div
-        ref={bannerRef}
-        aria-hidden="true"
-        className="pointer-events-none mb-12 whitespace-nowrap font-display text-[clamp(2.4rem,6vw,5.4rem)] font-extrabold uppercase tracking-tight text-white/[0.04] select-none will-change-transform"
-      >
-        VECTOR TOPOGRAPHY • CRYPTOGRAPHIC WEBHOOKS • AST INTELLIGENCE • VECTOR TOPOGRAPHY
-      </div>
-
       <div className="mx-auto max-w-[1440px] space-y-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-end border-b border-white/15 pb-16">
           <div className="lg:col-span-9 space-y-5">

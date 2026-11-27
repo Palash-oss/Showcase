@@ -8,7 +8,6 @@ import { LiquidButton } from './LiquidButton';
 import { ProjectVisualizer } from './ProjectVisualizer';
 import { RollingText } from './RollingText';
 import { ScrambleText } from './ScrambleText';
-import { WebGLHeroShader } from './WebGLHeroShader';
 
 interface HeroProps {
   reveal: boolean;
@@ -20,29 +19,30 @@ interface HeroProps {
 
 interface SyncState {
   rollingPhrase: string;
-  cipherTag: string;
-  fieldHint: string;
+  specLine: string;
+  statusTag: string;
 }
 
 const SYNC_STATES: SyncState[] = [
   {
-    rollingPhrase: 'vector topography',
-    cipherTag: '0x50K2 // PINECONE VECTOR MESH • GEMINI ↔ GROQ FAILOVER',
-    fieldHint: 'NEURAL FIELD ACTIVE',
+    rollingPhrase: 'ai systems',
+    specLine: 'RAG PIPELINES • 50,000+ DOCS • GEMINI & GROQ FAILOVER',
+    statusTag: 'GENAI & RAG SYSTEMS',
   },
   {
-    rollingPhrase: 'cryptic webhooks',
-    cipherTag: '0x8E1C // HMAC-SHA256 VERIFIED • ZERO-REPLAY IDEMPOTENCY',
-    fieldHint: 'EVENT STREAM LOCKED',
+    rollingPhrase: 'full-stack apps',
+    specLine: 'NEXT.JS • GITHUB OAUTH • IDEMPOTENT WEBHOOK ENGINE',
+    statusTag: 'FULL-STACK AUTOMATION',
   },
   {
-    rollingPhrase: 'ast dependencies',
-    cipherTag: '0xF2B0 // BLAST-RADIUS GRAPH • CIRCULAR PR GUARD',
-    fieldHint: 'STATIC GRAPH SYNCED',
+    rollingPhrase: 'developer tools',
+    specLine: 'AST STATIC ANALYSIS • BLAST RADIUS • PR CYCLE CHECKS',
+    statusTag: 'SOFTWARE ARCHITECTURE',
   },
 ];
 
-const CRYPT_CHARS = '0123456789ABCDEF#/%';
+const DIGITS = '0123456789';
+const ALPHANUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export function Hero({
   reveal,
@@ -54,23 +54,22 @@ export function Hero({
   const sectionRef = useRef<HTMLElement>(null);
   const stageTiltRef = useRef<HTMLDivElement>(null);
   const stageContentRef = useRef<HTMLDivElement>(null);
-  const cipherRef = useRef<HTMLSpanElement>(null);
+  const specRef = useRef<HTMLSpanElement>(null);
   const rowProgressRef = useRef<HTMLDivElement>(null);
   const hasPlayedIntroRef = useRef(false);
   const [activeWorkIdx, setActiveWorkIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [fieldMode, setFieldMode] = useState<FieldMode>('attract');
 
-  // Master synchronized timer driving RollingText + Cipher Strip + Stage + Sonar Pulse together
+  // Calm, smooth 6.2s synchronized cadence across headline, spec line, and live stage
   useEffect(() => {
     if (paused) return;
     const id = setInterval(() => {
       setActiveWorkIdx((prev) => (prev + 1) % PROJECTS.length);
-    }, 4600);
+    }, 6200);
     return () => clearInterval(id);
   }, [paused]);
 
-  // Animate synced progress bar on the selected project row
   useEffect(() => {
     const bar = rowProgressRef.current;
     if (!bar) return;
@@ -82,42 +81,52 @@ export function Hero({
     gsap.fromTo(
       bar,
       { scaleX: 0 },
-      { scaleX: 1, duration: 4.55, ease: 'none' }
+      { scaleX: 1, duration: 6.15, ease: 'none' }
     );
   }, [activeWorkIdx, paused]);
 
-  // Cryptographic decode on the telemetry strip synced with RollingText
+  // Smooth Number-to-Alphabet GSAP decode on the spec strip synced with RollingText
   useEffect(() => {
-    const el = cipherRef.current;
+    const el = specRef.current;
     if (!el) return;
-    const target = SYNC_STATES[activeWorkIdx].cipherTag;
+    const target = SYNC_STATES[activeWorkIdx].specLine;
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced || !hasPlayedIntroRef.current) {
       el.textContent = target;
       return;
     }
 
-    let step = 0;
-    let raf = 0;
-    const tick = () => {
-      if (!cipherRef.current) return;
-      cipherRef.current.textContent = target
-        .split('')
-        .map((c, idx) => {
-          if (c === ' ' || c === '/' || c === '•') return c;
-          if (idx < step) return target[idx];
-          return CRYPT_CHARS[Math.floor(Math.random() * CRYPT_CHARS.length)];
-        })
-        .join('');
-      step += 1.4;
-      if (step <= target.length) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        cipherRef.current.textContent = target;
-      }
+    const state = { p: 0 };
+    let lastTick = 0;
+
+    const tween = gsap.to(state, {
+      p: 1,
+      duration: 1.15,
+      ease: 'power2.inOut',
+      onUpdate: () => {
+        const now = performance.now();
+        if (now - lastTick < 48 && state.p < 0.99) return;
+        lastTick = now;
+
+        const locked = Math.floor(state.p * target.length);
+        el.textContent = target
+          .split('')
+          .map((c, idx) => {
+            if (c === ' ' || c === '•' || c === '.' || c === '&' || c === '+') return c;
+            if (idx < locked) return target[idx];
+            if (state.p < 0.45) return DIGITS[Math.floor(Math.random() * DIGITS.length)];
+            return ALPHANUM[Math.floor(Math.random() * ALPHANUM.length)];
+          })
+          .join('');
+      },
+      onComplete: () => {
+        el.textContent = target;
+      },
+    });
+
+    return () => {
+      tween.kill();
     };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
   }, [activeWorkIdx]);
 
   useLayoutEffect(() => {
@@ -146,26 +155,26 @@ export function Hero({
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
 
-      tl.to('.hero-meta', { y: 0, opacity: 1, duration: 0.55 })
+      tl.to('.hero-meta', { y: 0, opacity: 1, duration: 0.6 })
         .to(
           '.hero-title-line',
-          { y: 0, opacity: 1, duration: 0.8, stagger: 0.08 },
-          '-=0.4'
+          { y: 0, opacity: 1, duration: 0.85, stagger: 0.09 },
+          '-=0.45'
         )
         .to(
           '.hero-work-row',
-          { y: 0, opacity: 1, duration: 0.6, stagger: 0.06 },
-          '-=0.55'
-        )
-        .to(
-          stageTiltRef.current,
-          { y: 0, opacity: 1, scale: 1, duration: 0.75 },
+          { y: 0, opacity: 1, duration: 0.65, stagger: 0.07 },
           '-=0.6'
         )
         .to(
+          stageTiltRef.current,
+          { y: 0, opacity: 1, scale: 1, duration: 0.8 },
+          '-=0.65'
+        )
+        .to(
           '.hero-footer-strip',
-          { y: 0, opacity: 1, duration: 0.55 },
-          '-=0.5'
+          { y: 0, opacity: 1, duration: 0.6 },
+          '-=0.55'
         );
 
       gsap.to('.hero-parallax-wrap', {
@@ -190,8 +199,8 @@ export function Hero({
     const ctx = gsap.context(() => {
       gsap.fromTo(
         stageContentRef.current,
-        { opacity: 0.4, y: 8 },
-        { opacity: 1, y: 0, duration: 0.35, ease: 'power3.out' }
+        { opacity: 0.35, y: 10 },
+        { opacity: 1, y: 0, duration: 0.45, ease: 'power3.out' }
       );
     }, stageContentRef);
 
@@ -205,8 +214,8 @@ export function Hero({
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!isFine || prefersReduced) return;
 
-    const rx = gsap.quickTo(el, 'rotateX', { duration: 0.4, ease: 'power3.out' });
-    const ry = gsap.quickTo(el, 'rotateY', { duration: 0.4, ease: 'power3.out' });
+    const rx = gsap.quickTo(el, 'rotateX', { duration: 0.45, ease: 'power3.out' });
+    const ry = gsap.quickTo(el, 'rotateY', { duration: 0.45, ease: 'power3.out' });
 
     const onMove = (e: MouseEvent) => {
       const rect = el.getBoundingClientRect();
@@ -239,19 +248,19 @@ export function Hero({
       ref={sectionRef}
       className="relative min-h-[calc(100vh-76px)] flex flex-col justify-between pt-20 pb-6 sm:pt-24 sm:pb-8 overflow-hidden bg-[#09090b]"
     >
-      <WebGLHeroShader />
+      {/* Clean 3D Spatial Wave Dot-Matrix Background */}
       <InteractiveHeroField mode={fieldMode} syncKey={activeWorkIdx} />
 
       <div className="hero-parallax-wrap relative z-10 mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-12 flex-1 flex flex-col justify-between gap-6 will-change-transform">
-        {/* Top Metadata + Interactive Field Mode Controls */}
+        {/* Top Metadata + Interactive Wave Mode Controls */}
         <div className="hero-meta flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5 font-mono-tech text-[11px] uppercase tracking-[0.18em] text-[#928f88]">
           <div className="flex items-center gap-3">
             <span className="h-2 w-2 rounded-full bg-[#dc2626] animate-pulse" />
-            <span className="text-[#f3f0e8]">Palash Pathare — {syncState.fieldHint}</span>
+            <span className="text-[#f3f0e8]">Palash Pathare — {syncState.statusTag}</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="hidden sm:inline text-[#928f88]">Field Physics:</span>
+            <span className="hidden sm:inline text-[#928f88]">Wave Matrix:</span>
             {(['attract', 'repel', 'orbit'] as FieldMode[]).map((m) => (
               <button
                 key={m}
@@ -268,11 +277,11 @@ export function Hero({
               </button>
             ))}
             <span className="hidden md:inline text-white/25 pl-1">/</span>
-            <span className="hidden md:inline text-[#ef4444]">Click Anywhere to Burst</span>
+            <span className="hidden md:inline text-[#ef4444]">Click Grid to Ripple</span>
           </div>
         </div>
 
-        {/* Center Front-Load Composition with Synchronized Cryptographic Rolling Headline */}
+        {/* Center Front-Load Composition with Smooth Number-to-Alphabet Rolling Headline */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center my-auto py-1">
           <div className="lg:col-span-6 space-y-5 min-w-0">
             <div>
@@ -292,13 +301,13 @@ export function Hero({
                 <span className="hero-title-line block">built to ship.</span>
               </h1>
 
-              {/* Synchronized Cryptographic Hash Line */}
+              {/* Synchronized Field Spec Strip */}
               <div className="hero-meta mt-3 flex items-center gap-2 border-l-2 border-[#dc2626] pl-3 font-mono-tech text-[11px] uppercase tracking-[0.14em] text-[#ef4444]">
-                <span ref={cipherRef}>{syncState.cipherTag}</span>
+                <span ref={specRef}>{syncState.specLine}</span>
               </div>
             </div>
 
-            {/* Interactive Best Works Selector with Synchronized Progress Track */}
+            {/* Interactive Best Works Selector with Calm Progress Bar */}
             <div
               onMouseEnter={() => setPaused(true)}
               onMouseLeave={() => setPaused(false)}

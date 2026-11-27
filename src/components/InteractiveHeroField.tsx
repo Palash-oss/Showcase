@@ -2,52 +2,30 @@ import { useEffect, useRef } from 'react';
 
 export type FieldMode = 'attract' | 'repel' | 'orbit';
 
-interface InteractiveHeroFieldProps {
+interface HeroBackgroundProps {
   mode: FieldMode;
   syncKey: number;
 }
 
-interface Particle {
+interface Ripple {
   x: number;
   y: number;
-  vx: number;
-  vy: number;
-  baseX: number;
-  baseY: number;
-  size: number;
-  crimson: boolean;
-  glyph?: string;
-}
-
-interface Spark {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-}
-
-interface RingWave {
-  x: number;
-  y: number;
-  radius: number;
+  r: number;
   alpha: number;
 }
 
-const CRYPTO_GLYPHS = ['0x4F', '∇v', 'AST', 'HMAC', 'λ', '0xA9', 'RAG', 'KG'];
-
 /**
- * 60fps interactive physics constellation + cryptographic field glyphs + synced sonar bursts.
+ * Clean, legible 60fps 3D undulating spatial wave matrix reacting smoothly to cursor & clicks.
+ * Replaces blotchy contour blobs with crisp architectural depth behind typography.
  */
-export function InteractiveHeroField({ mode, syncKey }: InteractiveHeroFieldProps) {
+export function InteractiveHeroField({ mode, syncKey }: HeroBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const modeRef = useRef<FieldMode>(mode);
   modeRef.current = mode;
 
-  const ringsRef = useRef<RingWave[]>([]);
+  const ripplesRef = useRef<Ripple[]>([]);
   const mountedRef = useRef(false);
 
-  // Emit a synced background telemetry pulse whenever active state transitions
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
@@ -55,11 +33,11 @@ export function InteractiveHeroField({ mode, syncKey }: InteractiveHeroFieldProp
     }
     const canvas = canvasRef.current;
     if (!canvas) return;
-    ringsRef.current.push({
-      x: canvas.clientWidth * 0.68,
+    ripplesRef.current.push({
+      x: canvas.clientWidth * 0.7,
       y: canvas.clientHeight * 0.5,
-      radius: 18,
-      alpha: 0.65,
+      r: 20,
+      alpha: 0.7,
     });
   }, [syncKey]);
 
@@ -74,29 +52,6 @@ export function InteractiveHeroField({ mode, syncKey }: InteractiveHeroFieldProp
 
     let w = canvas.clientWidth;
     let h = canvas.clientHeight;
-    const particles: Particle[] = [];
-    const sparks: Spark[] = [];
-    const rings = ringsRef.current;
-
-    const initParticles = () => {
-      particles.length = 0;
-      const count = w < 640 ? 28 : 48;
-      for (let i = 0; i < count; i++) {
-        const px = Math.random() * w;
-        const py = Math.random() * h;
-        particles.push({
-          x: px,
-          y: py,
-          baseX: px,
-          baseY: py,
-          vx: (Math.random() - 0.5) * 0.4,
-          vy: (Math.random() - 0.5) * 0.4,
-          size: i % 4 === 0 ? 2.4 : 1.5,
-          crimson: i % 3 === 0,
-          glyph: i < CRYPTO_GLYPHS.length ? CRYPTO_GLYPHS[i] : undefined,
-        });
-      }
-    };
 
     const resize = () => {
       w = canvas.clientWidth;
@@ -104,12 +59,11 @@ export function InteractiveHeroField({ mode, syncKey }: InteractiveHeroFieldProp
       canvas.width = Math.floor(w * dpr);
       canvas.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      initParticles();
     };
-
     resize();
 
-    const mouse = { x: -9999, y: -9999, active: false };
+    const mouse = { x: w * 0.68, y: h * 0.5, active: false };
+    const smoothMouse = { x: w * 0.68, y: h * 0.5 };
 
     const onPointerMove = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
@@ -121,30 +75,12 @@ export function InteractiveHeroField({ mode, syncKey }: InteractiveHeroFieldProp
     const onPointerDown = (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
       if (e.clientY < rect.top || e.clientY > rect.bottom) return;
-      const cx = e.clientX - rect.left;
-      const cy = e.clientY - rect.top;
-
-      rings.push({ x: cx, y: cy, radius: 6, alpha: 0.9 });
-      for (let i = 0; i < 14; i++) {
-        const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.25;
-        const spd = 2.4 + Math.random() * 3.4;
-        sparks.push({
-          x: cx,
-          y: cy,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
-          life: 1,
-        });
-      }
-      for (const p of particles) {
-        const dx = p.x - cx;
-        const dy = p.y - cy;
-        const d = Math.hypot(dx, dy);
-        if (d < 220 && d > 1) {
-          p.vx += (dx / d) * 4.6;
-          p.vy += (dy / d) * 4.6;
-        }
-      }
+      ripplesRef.current.push({
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+        r: 10,
+        alpha: 0.9,
+      });
     };
 
     const onPointerLeave = () => {
@@ -166,119 +102,112 @@ export function InteractiveHeroField({ mode, syncKey }: InteractiveHeroFieldProp
     observer.observe(canvas);
 
     let rafId = 0;
+    let t = 0;
 
     const draw = () => {
       if (isVisible) {
+        t += prefersReduced ? 0 : 0.018;
+        smoothMouse.x += (mouse.x - smoothMouse.x) * 0.08;
+        smoothMouse.y += (mouse.y - smoothMouse.y) * 0.08;
+
         ctx.clearRect(0, 0, w, h);
+
+        // Subtle crimson atmospheric cursor glow (clean & never harsh)
+        const grad = ctx.createRadialGradient(
+          smoothMouse.x,
+          smoothMouse.y,
+          0,
+          smoothMouse.x,
+          smoothMouse.y,
+          Math.max(w, h) * 0.36
+        );
+        grad.addColorStop(0, 'rgba(220, 38, 38, 0.14)');
+        grad.addColorStop(0.5, 'rgba(220, 38, 38, 0.04)');
+        grad.addColorStop(1, 'rgba(9, 9, 11, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Clean flowing 3D dot-wave lattice
+        const gap = w < 640 ? 44 : 40;
+        const cols = Math.ceil(w / gap) + 1;
+        const rows = Math.ceil(h / gap) + 1;
         const curMode = modeRef.current;
 
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const gx = c * gap;
+            const gy = r * gap;
 
-          if (!prefersReduced) {
-            p.baseX += p.vx * 0.08;
-            p.baseY += p.vy * 0.08;
-            if (p.baseX < 10 || p.baseX > w - 10) p.baseX = Math.random() * w;
-            if (p.baseY < 10 || p.baseY > h - 10) p.baseY = Math.random() * h;
+            // Smooth dual-sine spatial wave
+            const waveZ =
+              Math.sin(c * 0.32 + t) * 7 +
+              Math.cos(r * 0.28 - t * 0.85) * 7;
 
-            p.vx += (p.baseX - p.x) * 0.012;
-            p.vy += (p.baseY - p.y) * 0.012;
+            let dx = 0;
+            let dy = waveZ;
+            let boost = 0;
 
-            if (mouse.active) {
-              const dx = mouse.x - p.x;
-              const dy = mouse.y - p.y;
-              const dist = Math.hypot(dx, dy);
-              if (dist < 230 && dist > 1) {
-                const force = (1 - dist / 230) * 0.58;
+            if (mouse.active || curMode === 'orbit') {
+              const mx = gx - smoothMouse.x;
+              const my = gy - smoothMouse.y;
+              const dist = Math.hypot(mx, my);
+              if (dist < 220 && dist > 1) {
+                const influence = 1 - dist / 220;
+                boost = influence;
                 if (curMode === 'attract') {
-                  p.vx += (dx / dist) * force;
-                  p.vy += (dy / dist) * force;
+                  dx -= (mx / dist) * influence * 14;
+                  dy -= (my / dist) * influence * 14;
                 } else if (curMode === 'repel') {
-                  p.vx -= (dx / dist) * force * 1.45;
-                  p.vy -= (dy / dist) * force * 1.45;
+                  dx += (mx / dist) * influence * 18;
+                  dy += (my / dist) * influence * 18;
                 } else {
-                  p.vx += (-dy / dist) * force * 1.2 + (dx / dist) * force * 0.25;
-                  p.vy += (dx / dist) * force * 1.2 + (dy / dist) * force * 0.25;
+                  dx += (-my / dist) * influence * 16;
+                  dy += (mx / dist) * influence * 16;
                 }
               }
             }
 
-            p.vx *= 0.91;
-            p.vy *= 0.91;
-            p.x += p.vx;
-            p.y += p.vy;
-          }
-
-          for (let j = i + 1; j < particles.length; j++) {
-            const q = particles[j];
-            const dist = Math.hypot(p.x - q.x, p.y - q.y);
-            if (dist < 130) {
-              ctx.strokeStyle =
-                p.crimson || q.crimson
-                  ? `rgba(220, 38, 38, ${(1 - dist / 130) * 0.26})`
-                  : `rgba(243, 240, 232, ${(1 - dist / 130) * 0.12})`;
-              ctx.lineWidth = 0.85;
-              ctx.beginPath();
-              ctx.moveTo(p.x, p.y);
-              ctx.lineTo(q.x, q.y);
-              ctx.stroke();
+            // Add click ripple displacement
+            for (const rip of ripplesRef.current) {
+              const rx = gx - rip.x;
+              const ry = gy - rip.y;
+              const rd = Math.hypot(rx, ry);
+              const band = Math.exp(-Math.abs(rd - rip.r) * 0.035) * rip.alpha;
+              if (band > 0.02 && rd > 1) {
+                dx += (rx / rd) * band * 16;
+                dy += (ry / rd) * band * 16;
+                boost = Math.max(boost, band);
+              }
             }
-          }
 
-          if (mouse.active) {
-            const mDist = Math.hypot(mouse.x - p.x, mouse.y - p.y);
-            if (mDist < 175) {
-              ctx.strokeStyle = `rgba(239, 68, 68, ${(1 - mDist / 175) * 0.45})`;
-              ctx.lineWidth = 1;
-              ctx.beginPath();
-              ctx.moveTo(p.x, p.y);
-              ctx.lineTo(mouse.x, mouse.y);
-              ctx.stroke();
-            }
-          }
+            const px = gx + dx;
+            const py = gy + dy;
+            const radius = 1.15 + boost * 1.45;
+            const alpha = 0.14 + ((waveZ + 14) / 28) * 0.14 + boost * 0.65;
 
-          ctx.fillStyle = p.crimson ? 'rgba(239, 68, 68, 0.85)' : 'rgba(243, 240, 232, 0.55)';
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fill();
-
-          if (p.glyph) {
-            const near = mouse.active && Math.hypot(mouse.x - p.x, mouse.y - p.y) < 160;
-            ctx.font = '500 9px "JetBrains Mono", monospace';
-            ctx.fillStyle = near ? 'rgba(239, 68, 68, 0.85)' : 'rgba(243, 240, 232, 0.25)';
-            ctx.fillText(p.glyph, p.x + 7, p.y + 3);
+            ctx.fillStyle =
+              boost > 0.18
+                ? `rgba(239, 68, 68, ${Math.min(1, alpha)})`
+                : `rgba(243, 240, 232, ${Math.min(0.45, alpha)})`;
+            ctx.beginPath();
+            ctx.arc(px, py, radius, 0, Math.PI * 2);
+            ctx.fill();
           }
         }
 
-        for (let i = sparks.length - 1; i >= 0; i--) {
-          const s = sparks[i];
-          s.x += s.vx;
-          s.y += s.vy;
-          s.vx *= 0.94;
-          s.vy *= 0.94;
-          s.life -= 0.032;
-          if (s.life <= 0) {
-            sparks.splice(i, 1);
+        // Subtle expanding click rings
+        for (let i = ripplesRef.current.length - 1; i >= 0; i--) {
+          const rip = ripplesRef.current[i];
+          rip.r += 5.5;
+          rip.alpha -= 0.02;
+          if (rip.alpha <= 0) {
+            ripplesRef.current.splice(i, 1);
             continue;
           }
-          ctx.fillStyle = `rgba(239, 68, 68, ${s.life})`;
+          ctx.strokeStyle = `rgba(239, 68, 68, ${rip.alpha * 0.55})`;
+          ctx.lineWidth = 1.25;
           ctx.beginPath();
-          ctx.arc(s.x, s.y, 2.2 * s.life, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        for (let i = rings.length - 1; i >= 0; i--) {
-          const r = rings[i];
-          r.radius += 4.6;
-          r.alpha -= 0.022;
-          if (r.alpha <= 0) {
-            rings.splice(i, 1);
-            continue;
-          }
-          ctx.strokeStyle = `rgba(239, 68, 68, ${r.alpha})`;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+          ctx.arc(rip.x, rip.y, rip.r, 0, Math.PI * 2);
           ctx.stroke();
         }
       }

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 
-const CRYPTIC_GLYPHS = '0123456789ABCDEF#/%∆∇λ';
+const DIGITS = '0123456789';
+const LOWER_POOL = '0123456789abcdefghijklmnopqrstuvwxyz';
 
 interface RollingTextProps {
   words: string[];
@@ -11,8 +12,7 @@ interface RollingTextProps {
 }
 
 /**
- * Controlled GSAP vertical slot-machine roller combined with cryptographic glyph decode.
- * Stays in exact lockstep with the active Hero work & background field state.
+ * Calm, smooth GSAP Number-to-Alphabet slot-machine roller synchronized with the Hero showcase.
  */
 export function RollingText({
   words,
@@ -22,7 +22,6 @@ export function RollingText({
 }: RollingTextProps) {
   const wordRef = useRef<HTMLSpanElement>(null);
   const prevIdxRef = useRef(activeIndex);
-  const frameRef = useRef<number>(0);
 
   useEffect(() => {
     const el = wordRef.current;
@@ -31,52 +30,53 @@ export function RollingText({
     const targetText = words[activeIndex % words.length];
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (prefersReduced) {
+    if (prefersReduced || prevIdxRef.current === activeIndex) {
       el.textContent = targetText;
       prevIdxRef.current = activeIndex;
       return;
     }
-
-    if (prevIdxRef.current === activeIndex) {
-      el.textContent = targetText;
-      return;
-    }
     prevIdxRef.current = activeIndex;
 
-    cancelAnimationFrame(frameRef.current);
+    const state = { p: 0 };
+    let lastTick = 0;
 
-    // Vertical roll in + cryptographic glyph resolution
-    gsap.fromTo(
-      el,
-      { yPercent: 105, opacity: 0 },
-      { yPercent: 0, opacity: 1, duration: 0.45, ease: 'expo.out' }
-    );
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { yPercent: 85, opacity: 0.25 },
+        { yPercent: 0, opacity: 1, duration: 0.65, ease: 'power3.out' }
+      );
 
-    let step = 0;
-    const len = targetText.length;
+      gsap.to(state, {
+        p: 1,
+        duration: 1.15,
+        ease: 'power2.inOut',
+        onUpdate: () => {
+          const now = performance.now();
+          if (now - lastTick < 48 && state.p < 0.99) return;
+          lastTick = now;
 
-    const decode = () => {
-      if (!wordRef.current) return;
-      wordRef.current.textContent = targetText
-        .split('')
-        .map((ch, idx) => {
-          if (ch === ' ') return ' ';
-          if (idx < step) return targetText[idx];
-          return CRYPTIC_GLYPHS[Math.floor(Math.random() * CRYPTIC_GLYPHS.length)];
-        })
-        .join('');
+          const lockedCount = Math.floor(state.p * targetText.length);
+          el.textContent = targetText
+            .split('')
+            .map((ch, idx) => {
+              if (ch === ' ') return ' ';
+              if (idx < lockedCount) return ch;
+              // First half shows pure digits (number loading), second half blends numbers->letters
+              if (state.p < 0.45) {
+                return DIGITS[Math.floor(Math.random() * DIGITS.length)];
+              }
+              return LOWER_POOL[Math.floor(Math.random() * LOWER_POOL.length)];
+            })
+            .join('');
+        },
+        onComplete: () => {
+          el.textContent = targetText;
+        },
+      });
+    });
 
-      step += 0.65;
-      if (step <= len) {
-        frameRef.current = requestAnimationFrame(decode);
-      } else {
-        wordRef.current.textContent = targetText;
-      }
-    };
-
-    frameRef.current = requestAnimationFrame(decode);
-
-    return () => cancelAnimationFrame(frameRef.current);
+    return () => ctx.revert();
   }, [activeIndex, words]);
 
   return (
@@ -84,7 +84,7 @@ export function RollingText({
       type="button"
       onClick={onCycle}
       data-cursor="SYNC"
-      aria-label="Cycle synchronized engineering work"
+      aria-label="Cycle engineering focus"
       className={`inline-flex overflow-hidden align-bottom text-left cursor-pointer ${className}`}
     >
       <span ref={wordRef} className="inline-block will-change-transform">
